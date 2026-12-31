@@ -5,6 +5,7 @@ import {
   Copy,
   Heart,
   Link2,
+  Loader2,
   Mail,
   MessageCircle,
   Pencil,
@@ -23,6 +24,7 @@ import { buildMailtoUrl } from '../lib/email'
 import { sendResponseNotification } from '../lib/notify'
 import { getPlan } from '../lib/plans'
 import { buildReplyUrl } from '../lib/share'
+import { useShortLink } from '../lib/shorten'
 import { buildWhatsAppReplyUrl, openWhatsAppReply } from '../lib/whatsapp'
 import type { ToastData } from '../components/Toast'
 
@@ -62,10 +64,13 @@ export function LetterStep({
   const notificationRecipient =
     senderName === 'Me' ? 'the sender' : senderName
 
-  const replyUrl = useMemo(
+  const compactReplyUrl = useMemo(
     () => buildReplyUrl(selection, recipientName, senderName),
     [selection, recipientName, senderName],
   )
+  const shortLink = useShortLink(compactReplyUrl)
+  const replyUrl = shortLink?.url ?? compactReplyUrl
+  const linkPending = Boolean(shortLink?.pending)
 
   const whatsappReplyUrl = useMemo(
     () =>
@@ -91,7 +96,9 @@ export function LetterStep({
   )
 
   useEffect(() => {
-    if (notificationFired.current) return
+    // Wait until the short-link attempt settles so every notification channel
+    // receives the clean URL (or the compact fallback if shortening failed).
+    if (linkPending || notificationFired.current) return
     notificationFired.current = true
 
     let active = true
@@ -111,6 +118,7 @@ export function LetterStep({
     }
   }, [
     emailAddress,
+    linkPending,
     notificationKey,
     recipientName,
     replyUrl,
@@ -126,6 +134,7 @@ export function LetterStep({
   )
 
   async function handleCopyLink() {
+    if (linkPending) return
     const didCopy = await copyToClipboard(replyUrl)
     if (didCopy) {
       setCopied(true)
@@ -139,6 +148,7 @@ export function LetterStep({
   }
 
   async function handleSendBack() {
+    if (linkPending) return
     const result = await shareOrCopy({
       title: "It's a date! 💌",
       text: `It's official: ${dateLabel} at ${timeLabel}, for ${plan.phrase}.`,
@@ -249,26 +259,33 @@ export function LetterStep({
               onClick={
                 whatsappReplyUrl ? handleSendViaWhatsApp : handleSendBack
               }
-              whileHover={reduceMotion ? undefined : { y: -1.5 }}
-              whileTap={{ scale: 0.985 }}
+              disabled={linkPending}
+              whileHover={linkPending || reduceMotion ? undefined : { y: -1.5 }}
+              whileTap={linkPending ? undefined : { scale: 0.985 }}
               className="primary-button"
             >
-              {whatsappReplyUrl ? (
+              {linkPending ? (
+                <Loader2 size={15} strokeWidth={2.2} className="animate-spin" />
+              ) : whatsappReplyUrl ? (
                 <MessageCircle size={15} strokeWidth={2.2} />
               ) : (
                 <Send size={15} strokeWidth={2.2} />
               )}
               <span>
-                {whatsappReplyUrl
-                  ? 'Send Plan via WhatsApp'
-                  : 'Share the good news'}
+                {linkPending
+                  ? 'Tidying your link…'
+                  : whatsappReplyUrl
+                    ? 'Send Plan via WhatsApp'
+                    : 'Share the good news'}
               </span>
-              <span aria-hidden="true">
-                {whatsappReplyUrl ? '💬' : '💌'}
-              </span>
+              {!linkPending ? (
+                <span aria-hidden="true">
+                  {whatsappReplyUrl ? '💬' : '💌'}
+                </span>
+              ) : null}
             </motion.button>
 
-            {mailtoUrl ? (
+            {!linkPending && mailtoUrl ? (
               <a href={mailtoUrl} className="secondary-button">
                 <Mail size={14} strokeWidth={2} />
                 <span>Send via Email App</span>
@@ -279,15 +296,22 @@ export function LetterStep({
             <motion.button
               type="button"
               onClick={handleCopyLink}
-              whileTap={{ scale: 0.99 }}
-              className="secondary-button"
+              disabled={linkPending}
+              whileTap={linkPending ? undefined : { scale: 0.99 }}
+              className="secondary-button disabled:cursor-not-allowed disabled:opacity-55"
             >
-              {copied ? (
+              {linkPending ? (
+                <Loader2 size={14} strokeWidth={2} className="animate-spin" />
+              ) : copied ? (
                 <Check size={15} strokeWidth={2.4} className="text-sage-ink" />
               ) : (
                 <Copy size={14} strokeWidth={2} />
               )}
-              {copied ? 'Response link copied' : 'Copy response link'}
+              {linkPending
+                ? 'Tidying link…'
+                : copied
+                  ? 'Response link copied'
+                  : 'Copy response link'}
             </motion.button>
           </div>
 
@@ -296,7 +320,7 @@ export function LetterStep({
             The link carries your exact day, time &amp; plan.
           </p>
 
-          {showLink ? (
+          {showLink && !linkPending ? (
             <ShareLinkBox
               value={replyUrl}
               label="Your response link"
@@ -309,8 +333,9 @@ export function LetterStep({
             <button
               type="button"
               onClick={() => setShowLink((visible) => !visible)}
+              disabled={linkPending}
               aria-expanded={showLink}
-              className="inline-flex items-center gap-1.5 rounded-full px-2 py-1 text-[11px] font-semibold text-muted transition-colors hover:text-coral"
+              className="inline-flex items-center gap-1.5 rounded-full px-2 py-1 text-[11px] font-semibold text-muted transition-colors hover:text-coral disabled:cursor-not-allowed disabled:opacity-50"
             >
               <Link2 size={11} strokeWidth={2} />
               {showLink ? 'Hide link' : 'Show link'}

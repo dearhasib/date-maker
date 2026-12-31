@@ -49,7 +49,7 @@ export default function App() {
 
   useEffect(() => {
     const titles: Record<Step, string> = {
-      ask: 'Will you go out with me?',
+      ask: 'click on me',
       confirmed: "Yay — it's a date.",
       plan: 'Pick the day, time & plan',
       letter: 'A little letter for you',

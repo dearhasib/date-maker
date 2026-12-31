@@ -23,6 +23,12 @@ export interface ProposalLinkOptions {
   notificationKey?: string
 }
 
+const COMPACT_VERSION = '1'
+const COMPACT_PROPOSAL = 'p'
+const COMPACT_REPLY = 'r'
+const FIELD_SEPARATOR = '\u001F'
+const MAX_COMPACT_LENGTH = 4096
+
 function cleanName(value: string | null): string {
   const normalized = (value ?? '')
     .normalize('NFC')
@@ -86,10 +92,7 @@ function readSelection(params: URLSearchParams): PlanSelection | null {
   return { date, time, plan }
 }
 
-export function readSharedState(
-  search = typeof window === 'undefined' ? '' : window.location.search,
-): SharedState {
-  const params = new URLSearchParams(search)
+function readLegacySharedState(params: URLSearchParams): SharedState {
   const isReply =
     params.get('reply') === '1' || params.get('mode') === 'reply'
   const from =
@@ -105,6 +108,123 @@ export function readSharedState(
     notificationKey: cleanNotificationKey(params.get('wf')),
     selection: isReply ? readSelection(params) : null,
   }
+}
+
+/**
+ * The compact payload is version + kind + fields joined with a unit separator
+ * and Base64URL-encoded. Control characters are stripped from user values, so
+ * the separator can never appear inside a field.
+ */
+function encodeBase64Url(value: string): string {
+  const bytes = new TextEncoder().encode(value)
+  let binary = ''
+  for (const byte of bytes) binary += String.fromCharCode(byte)
+
+  return btoa(binary)
+    .replace(/\+/g, '-')
+    .replace(/\//g, '_')
+    .replace(/=+$/g, '')
+}
+
+function decodeBase64Url(value: string): Uint8Array | null {
+  if (
+    value.length === 0 ||
+    value.length > MAX_COMPACT_LENGTH ||
+    !/^[A-Za-z0-9_-]+$/.test(value)
+  ) {
+    return null
+  }
+
+  const normalized = value.replace(/-/g, '+').replace(/_/g, '/')
+  const padded =
+    normalized + '='.repeat((4 - (normalized.length % 4)) % 4)
+
+  try {
+    const binary = atob(padded)
+    const bytes = new Uint8Array(binary.length)
+    for (let index = 0; index < binary.length; index += 1) {
+      bytes[index] = binary.charCodeAt(index)
+    }
+    return bytes
+  } catch {
+    return null
+  }
+}
+
+function compactValue(fields: string[]): string {
+  return encodeBase64Url(
+    [COMPACT_VERSION, ...fields].join(FIELD_SEPARATOR),
+  )
+}
+
+function decodeCompactState(encoded: string): SharedState | null {
+  const bytes = decodeBase64Url(encoded)
+  if (!bytes) return null
+
+  let text: string
+  try {
+    text = new TextDecoder('utf-8', { fatal: true }).decode(bytes)
+  } catch {
+    return null
+  }
+
+  const [version, kind, ...fields] = text.split(FIELD_SEPARATOR)
+  if (version !== COMPACT_VERSION) return null
+
+  if (kind === COMPACT_PROPOSAL) {
+    if (fields.length < 2 || fields.length > 5) return null
+
+    const [fromRaw, toRaw, waRaw = '', emailRaw = '', wfRaw = ''] = fields
+    return {
+      isReply: false,
+      from: cleanName(fromRaw) || 'Me',
+      to: cleanName(toRaw) || 'you',
+      whatsapp: cleanWhatsAppNumber(waRaw),
+      email: cleanEmailAddress(emailRaw),
+      notificationKey: cleanNotificationKey(wfRaw),
+      selection: null,
+    }
+  }
+
+  if (kind === COMPACT_REPLY) {
+    if (fields.length !== 5) return null
+
+    const [fromRaw, toRaw, date, time, plan] = fields
+    if (
+      !isValidDateString(date) ||
+      !isValidTimeString(time) ||
+      !isPlanId(plan)
+    ) {
+      return null
+    }
+
+    return {
+      isReply: true,
+      from: cleanName(fromRaw) || 'you',
+      to: cleanName(toRaw) || 'Me',
+      whatsapp: '',
+      email: '',
+      notificationKey: '',
+      selection: { date, time, plan },
+    }
+  }
+
+  return null
+}
+
+export function readSharedState(
+  search = typeof window === 'undefined' ? '' : window.location.search,
+): SharedState {
+  const params = new URLSearchParams(search)
+  const compact = params.get('d')
+
+  if (compact) {
+    const state = decodeCompactState(compact)
+    if (state) return state
+  }
+
+  // Backward compatibility: links generated before compact encoding still work.
+  return readLegacySharedState(params)
 }
 
 export function getBaseUrl(): string {
@@ -137,11 +257,13 @@ export function buildProposalUrl({
   const address = cleanEmailAddress(email)
   const key = cleanNotificationKey(notificationKey)
 
-  url.searchParams.set('from', sender)
-  url.searchParams.set('to', recipient)
-  if (phone) url.searchParams.set('wa', phone)
-  if (address) url.searchParams.set('email', address)
-  if (key) url.searchParams.set('wf', key)
+  const fields = [sender, recipient, phone, address, key]
+  while (fields.length > 2 && fields[fields.length - 1] === '') fields.pop()
+
+  url.searchParams.set(
+    'd',
+    compactValue([COMPACT_PROPOSAL, ...fields]),
+  )
   return url.toString()
 }
 
@@ -151,11 +273,19 @@ export function buildReplyUrl(
   originalSender: string,
 ): string {
   const url = new URL(getBaseUrl())
-  url.searchParams.set('reply', '1')
-  url.searchParams.set('from', cleanName(responder) || 'you')
-  url.searchParams.set('to', cleanName(originalSender) || 'Me')
-  url.searchParams.set('date', selection.date)
-  url.searchParams.set('time', selection.time)
-  url.searchParams.set('plan', selection.plan)
+  const from = cleanName(responder) || 'you'
+  const to = cleanName(originalSender) || 'Me'
+
+  url.searchParams.set(
+    'd',
+    compactValue([
+      COMPACT_REPLY,
+      from,
+      to,
+      selection.date,
+      selection.time,
+      selection.plan,
+    ]),
+  )
   return url.toString()
 }

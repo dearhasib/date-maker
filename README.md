@@ -25,7 +25,9 @@ You can create a custom proposal link from the footer and choose the sender and 
 - Continuous falling-petal background on later screens
 - Date/time inputs displayed as `YYYY-MM-DD` and `HH:MM`
 - Disabled submit button until the plan is complete
-- URL-encoded proposal and response links
+- Compact Base64URL proposal and response links (`?d=…`), with backward compatibility for older query links
+- Automatic best-effort short links for invites and responses, with a graceful compact-link fallback
+- Minimal link preview: `click on me` title with no description text
 - Sender-side response view with an `.ics` calendar download
 - Themed QR code for every proposal, generated entirely in the browser
 - High-resolution QR PNG download with a “Scan me 💌” frame for printing or sharing as an image
@@ -51,6 +53,7 @@ You can create a custom proposal link from the footer and choose the sender and 
 | qrcode | Client-side QR generation and canvas export |
 | FormSubmit | Optional zero-key email delivery |
 | Discord / Web3Forms | Optional owner-configured notifications |
+| is.gd / da.gd / TinyURL | Best-effort automatic link shortening with no API key |
 | Lucide React | Interface icons |
 | Fontsource | Self-hosted variable fonts |
 
@@ -113,11 +116,11 @@ The build output is written to `dist/`. `npm run preview` serves that production
 1. Open the **publicly deployed** app, not a `localhost` URL, and select **Create your own proposal** in the footer.
 2. Enter the two names. If either field is left blank, the app uses **Me** and **you**.
 3. Optional: open **Instant Notify Setup**. You can enable **Direct Email Notify** and enter your email address, add a Web3Forms access key, and enable **Send the plan directly to my WhatsApp** with a number and country code.
-4. Select **Create proposal link**.
+4. Select **Create proposal link**. The app builds the compact link, tries to shorten it automatically, and then shows the share card. If shortening fails or is blocked, it falls back to the compact `?d=…` link without interrupting the flow.
 
 ### 2. Share it
 
-- **Link:** use **Share the invite** or **Copy link**. If both are blocked, select the visible link box manually.
+- **Link:** use **Share the invite** or **Copy link**. If both are blocked, select the visible link box manually. The share box, QR code, native share sheet, and WhatsApp messages all use the shortened link when available, otherwise the compact fallback.
 - **QR code:** every generated invite automatically gets a themed QR code. The recipient can scan it with a normal phone camera.
 - **Download QR Image 📥:** saves a `1080 × 1320` PNG with a clean “Scan me 💌” frame. It is suitable for WhatsApp, Messenger, Instagram, email, or printing.
 - **Share QR / Link:** on supported phones, this shares the QR PNG itself through the native share sheet. If file sharing is unavailable, it falls back to sharing the invite URL, then to the clipboard.
@@ -128,8 +131,8 @@ The QR code and link carry the optional email, WhatsApp, and Web3Forms settings.
 
 1. They open the public link and tap **YES**.
 2. They choose the day, time, and activity.
-3. They select **Seal it with a letter 💌**.
-4. If a direct email address or another notification channel is configured, the plan is sent immediately and a **Sent to [sender]! 💌** badge appears.
+3. They select **Seal it with a letter 💌**. The response link is compact and is also shortened automatically when possible before sharing or notifying.
+4. If a direct email address or another notification channel is configured, the plan is sent after the link settles, and a **Sent to [sender]! 💌** badge appears. If the shortener is slow or unavailable, the compact link is sent instead.
 5. If a WhatsApp number was included, the primary button becomes **Send Plan via WhatsApp 💬**. It opens WhatsApp with the full plan and confirmed link already typed; they only tap Send.
 6. With an email address included, **Send via Email App ✉️** opens their mail client with the exact plan and confirmed link pre-filled, even if the background request was blocked.
 7. Without a WhatsApp number, the primary button is **Share the good news 💌**, using native sharing (including WhatsApp, Messenger, email, and other share targets), clipboard fallbacks, and the visible link box.
@@ -142,15 +145,20 @@ The QR code and link carry the optional email, WhatsApp, and Web3Forms settings.
 
 ### Link formats
 
+New proposal and response links carry one compact Base64URL value under `d`:
+
+```text
+https://your-site.example/?d=<compact-base64url>
+```
+
+The compact payload is a versioned, UTF-8, unit-separated field list. Proposal links contain the sender, recipient, and optional WhatsApp, email, and Web3Forms settings. Response links contain the responder, original sender, date, time, and plan. When shortening succeeds, the app displays and shares a tiny redirect (for example `https://is.gd/…` or `https://da.gd/…`) that resolves to this compact link.
+
+Older links are still accepted for backward compatibility:
+
 ```text
 https://your-site.example/?from=Me&to=you
 https://your-site.example/?from=Me&to=you&email=YOUR_EMAIL_ADDRESS
 https://your-site.example/?from=Me&to=you&wa=YOUR_NUMBER_WITH_COUNTRY_CODE&wf=YOUR_WEB3FORMS_KEY
-```
-
-A response link carries the full plan:
-
-```text
 https://your-site.example/?reply=1&from=you&to=Me&date=2026-12-24&time=19%3A30&plan=movie
 ```
 
@@ -158,17 +166,25 @@ https://your-site.example/?reply=1&from=you&to=Me&date=2026-12-24&time=19%3A30&p
 
 | Parameter | Meaning |
 | --- | --- |
-| `from` | Sender name on a proposal link; responder name on a response link |
-| `to` | Recipient name on a proposal link; original sender on a response link |
-| `email` | Optional notification address for zero-setup FormSubmit email delivery |
-| `wa` | Optional WhatsApp number as digits with the country code, no punctuation |
-| `wf` | Optional Web3Forms access key for a per-invite email notification |
-| `reply=1` | Opens the sender-facing response view |
-| `date` | Date in `YYYY-MM-DD` format |
-| `time` | 24-hour time in `HH:MM` format |
-| `plan` | One of `coffee`, `movie`, `dinner`, `walk`, `drinks`, or `surprise` |
+| `d` | Compact Base64URL payload used by newly generated links |
+| `from` | Legacy: sender name on a proposal link; responder name on a response link |
+| `to` | Legacy: recipient name on a proposal link; original sender on a response link |
+| `email` | Legacy: optional notification address for zero-setup FormSubmit email delivery |
+| `wa` | Legacy: optional WhatsApp number as digits with the country code, no punctuation |
+| `wf` | Legacy: optional Web3Forms access key for a per-invite email notification |
+| `reply=1` | Legacy: opens the sender-facing response view |
+| `date` | Legacy: date in `YYYY-MM-DD` format |
+| `time` | Legacy: 24-hour time in `HH:MM` format |
+| `plan` | Legacy: one of `coffee`, `movie`, `dinner`, `walk`, `drinks`, or `surprise` |
 
-Names are normalized, trimmed, stripped of control characters, and limited to 40 Unicode characters. Invalid dates, times, or plan IDs do not produce a response view.
+Names are normalized, trimmed, stripped of control characters, and limited to 40 Unicode characters. Invalid dates, times, or plan IDs do not produce a response view. Compact encoding is reversible, not encryption.
+
+### Link preview and shortening
+
+- `index.html` sets the static page title, `og:title`, and `twitter:title` to **click on me**, with empty description tags, so link cards stay minimal and mysterious.
+- `src/lib/shorten.ts` tries `is.gd`, then `da.gd`, then TinyURL, with a short overall budget. Responses are validated and must be HTTPS URLs on an allowed shortener host.
+- If every service is offline, blocked, slow, or returns an unexpected response, the app quietly keeps the compact `?d=…` link. No error dialog interrupts link generation.
+- Short links are cached only in memory for the current page. They are not written to localStorage or cookies.
 
 ## Optional instant notifications
 
@@ -178,11 +194,11 @@ Direct email is configured per invite in the composer. Discord and Web3Forms are
 
 1. Open **Instant Notify Setup** and enable **Direct Email Notify**.
 2. Enter the **Your Email Address (optional)** value and generate the invite.
-3. The address is encoded in the invite URL as the `email` parameter. When the recipient seals the letter, the browser sends a background AJAX request to FormSubmit.
+3. The address is encoded inside the invite link's compact `d` payload. When the recipient seals the letter, the browser sends a background AJAX request to FormSubmit.
 4. FormSubmit sends a **one-time activation email** to that address the first time it is used. Click the activation link; after that, the confirmed plan arrives automatically. While activation is pending, the app may not show the sent badge. The **Send via Email App ✉️** fallback works immediately if the background request is blocked or activation is pending.
 5. The email contains the recipient and sender names, exact day and time, selected plan, confirmed view link, and `.ics` calendar details.
 
-This flow needs no account, API key, or environment variable. It is a third-party delivery service: the email address is visible in the invite link, and the names/plan details are sent to [FormSubmit](https://formsubmit.co/) for delivery. Treat the invite link as private.
+This flow needs no account, API key, or environment variable. It is a third-party delivery service: the email address travels inside the invite link (compact encoding is reversible), and the names/plan details are sent to [FormSubmit](https://formsubmit.co/) for delivery. If the link is shortened, the shortener service also receives the full link. Treat the invite link as private.
 
 ### Owner-configured channels
 
@@ -210,7 +226,7 @@ Copy `.env.example` to `.env.local` for local development, or add the variables 
 
 `VITE_*` values are compiled into the public browser bundle. A Discord webhook URL or Web3Forms key configured this way is **not secret**; someone who inspects the deployed JavaScript can extract it. Use a dedicated webhook in a private channel, restrict/rotate the Web3Forms key, and never commit real values to Git. If you need stronger secrecy than a static client can provide, modify the app to send through a server-side proxy; this project intentionally stays static and does not include one.
 
-The optional `email`, `wa`, and `wf` values are also visible inside the invite link. The email address and WhatsApp number are shown to the recipient, and a per-invite Web3Forms key can be read by anyone with the link.
+The optional `email`, `wa`, and `wf` values are encoded inside the invite link's compact payload. The email address and WhatsApp number are recoverable by the recipient, and a per-invite Web3Forms key can be read by anyone with the link. Compact encoding hides them from casual inspection but is not encryption.
 
 ## Privacy and security
 
@@ -218,11 +234,12 @@ The optional `email`, `wa`, and `wf` values are also visible inside the invite l
 - **No analytics or tracking scripts.**
 - **No hardcoded secrets, webhook URLs, phone numbers, personal email addresses, or personal contact details.** `.env` and `.env.local` are ignored; only `.env.example` is committed. The composer’s address placeholder is a generic example, not an inbox.
 - **Notifications are opt-in.** Names and plan details leave the browser only when a direct email address, Discord, Web3Forms, or a per-invite notification key is configured. Direct email goes to FormSubmit; other requests go directly to the configured endpoint.
-- **No third-party runtime requests for fonts, icons, or QR assets.** The QR library is bundled. Optional FormSubmit/Discord/Web3Forms requests are the exception.
-- **Everything is encoded in the URL.** Proposal links contain the names and optional `email`/`wa`/`wf` settings. Response links contain the date, time, and activity.
-- **Treat share links as private.** Anyone with a link can read the details encoded inside it, so only send it to the intended person.
+- **No third-party runtime requests for fonts, icons, or QR assets.** The QR library is bundled. Optional FormSubmit/Discord/Web3Forms requests and automatic link-shortener requests are the exceptions.
+- **Automatic shortening sends the invite URL to a third party.** The full compact link—including any optional `email`, `wa`, or `wf` values—is sent to `is.gd`, `da.gd`, or TinyURL to create a short link. Those services may log or retain it. If you do not want that, block or disable `src/lib/shorten.ts`; the compact link works without it.
+- **Everything is encoded in the URL.** Proposal links contain the names and optional `email`/`wa`/`wf` settings inside the compact `d` payload. Response links contain the date, time, and activity inside `d`.
+- **Treat share links as private.** Compact Base64URL encoding is reversible, not encryption, and a short link still resolves to the full compact link for anyone who opens it. Only send links to the intended person.
 - **Calendar files are generated locally** when the sender selects **Add to calendar**.
-- **No `localStorage`, cookies, or database.** Notification addresses, keys, and numbers travel in the invite URL, not persistent browser storage.
+- **No `localStorage`, cookies, or database.** Notification addresses, keys, and numbers travel in the invite URL, not persistent browser storage. Short links are cached only in memory for the current page.
 
 See the security note above before enabling FormSubmit, Discord, or Web3Forms notifications on a public deployment.
 
@@ -230,7 +247,7 @@ See the security note above before enabling FormSubmit, Discord, or Web3Forms no
 
 This is a static Vite app, so it works on any static host. No environment variables, server functions, or database setup are required. Direct email needs only the address entered in the composer; environment variables are only needed for owner-configured Discord/Web3Forms notifications.
 
-**Do not share the `localhost` URL with the recipient.** Deploy first, then share the public deployment URL.
+**Do not share the `localhost` URL with the recipient.** Deploy first, then share the public deployment URL. A local preview link still points to your own device even if a shortener returns a redirect for it.
 
 ### Vercel
 
@@ -290,8 +307,8 @@ date-maker/
 │  └─ preview.png
 ├─ src/
 │  ├─ components/     # Card, flower, share modal, QR invite, link box, toast
-│  ├─ lib/            # URL sharing, date formatting, plans, clipboard,
-│  │                  # email/notification delivery, WhatsApp reply helpers
+│  ├─ lib/            # Compact URL sharing, shortener client, date formatting,
+│  │                  # plans, clipboard, email/notification delivery, WhatsApp
 │  ├─ steps/          # Ask, confirmation, planner, letter, reply screens
 │  ├─ App.tsx         # Flow state and page shell
 │  ├─ index.css       # Design tokens, picker styles, shared component styles
@@ -316,7 +333,9 @@ date-maker/
 - **Colors and shadows:** edit `tailwind.config.js` and the design tokens in `src/index.css`.
 - **Activity choices:** edit `src/lib/plans.ts`.
 - **Copy and letter wording:** edit the relevant screen in `src/steps/`.
-- **Default names:** the `Me` and `you` fallbacks live in `src/lib/share.ts`.
+- **Default names and compact links:** the `Me`/`you` fallbacks and `?d=…` encoding live in `src/lib/share.ts`.
+- **Shortener services and timeout:** edit `src/lib/shorten.ts`.
+- **Link preview metadata:** edit `index.html`.
 - **QR frame and label:** edit `src/components/QrInvite.tsx`.
 - **Email subject/body and mail-client fallback:** edit `src/lib/email.ts`.
 - **Discord/Web3Forms/FormSubmit delivery:** edit `src/lib/notify.ts`.
@@ -324,7 +343,7 @@ date-maker/
 
 ## Browser support
 
-The app is designed for current iOS Safari, Android browsers, desktop Chrome, Edge, Firefox, and Safari, plus common in-app browsers. Clipboard access, native sharing, QR file sharing, WhatsApp handoff, and `mailto:` delivery depend on browser/device support and permissions; when sharing is blocked, the app falls back to legacy copy methods and finally a visible, selectable link box. QR generation uses the browser canvas and works offline after the app loads. Automatic notification delivery is best-effort: if the network, CORS, a FormSubmit activation step, or an endpoint blocks delivery, the letter remains usable, the email-app fallback stays available, and no false success badge is shown.
+The app is designed for current iOS Safari, Android browsers, desktop Chrome, Edge, Firefox, and Safari, plus common in-app browsers. Clipboard access, native sharing, QR file sharing, WhatsApp handoff, and `mailto:` delivery depend on browser/device support and permissions; when sharing is blocked, the app falls back to legacy copy methods and finally a visible, selectable link box. QR generation uses the browser canvas and works offline after the app loads. Automatic link shortening is best-effort: if the network, CORS, a rate limit, or a shortener outage blocks it, the compact link is used. Automatic notification delivery is also best-effort: if the network, CORS, a FormSubmit activation step, or an endpoint blocks delivery, the letter remains usable, the email-app fallback stays available, and no false success badge is shown.
 
 ---
 

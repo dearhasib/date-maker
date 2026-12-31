@@ -7,6 +7,7 @@ import {
   Copy,
   ExternalLink,
   Heart,
+  Loader2,
   Send,
   Sparkles,
   X,
@@ -16,6 +17,7 @@ import { QrInvite } from './QrInvite'
 import { ShareLinkBox } from './ShareLinkBox'
 import { copyToClipboard, shareOrCopy } from '../lib/clipboard'
 import { isNotificationConfigured } from '../lib/notify'
+import { useShortLink } from '../lib/shorten'
 import {
   buildProposalUrl,
   cleanEmailAddress,
@@ -45,6 +47,9 @@ export function ShareModal({ onClose, notify }: ShareModalProps) {
   const [generated, setGenerated] = useState<string | null>(null)
   const [copied, setCopied] = useState(false)
   const dialogRef = useRef<HTMLDivElement>(null)
+  const shortLink = useShortLink(generated)
+  const linkPending = Boolean(shortLink?.pending)
+  const displayLink = shortLink?.url ?? generated ?? ''
   const canNativeShare =
     typeof navigator !== 'undefined' && typeof navigator.share === 'function'
 
@@ -99,8 +104,8 @@ export function ShareModal({ onClose, notify }: ShareModalProps) {
   }
 
   async function handleCopy() {
-    if (!generated) return
-    const didCopy = await copyToClipboard(generated)
+    if (!displayLink || linkPending) return
+    const didCopy = await copyToClipboard(displayLink)
     if (didCopy) {
       setCopied(true)
       notify('Invite link copied — go make someone smile 💌')
@@ -111,11 +116,11 @@ export function ShareModal({ onClose, notify }: ShareModalProps) {
   }
 
   async function handleShare() {
-    if (!generated) return
+    if (!displayLink || linkPending) return
     const result = await shareOrCopy({
       title: 'A tiny ask 💌',
       text: 'I have a tiny question for you...',
-      url: generated,
+      url: displayLink,
     })
 
     if (result === 'copied') {
@@ -351,7 +356,7 @@ export function ShareModal({ onClose, notify }: ShareModalProps) {
                         <span className="mt-1 block text-[10px] leading-relaxed text-muted/80">
                           Sends the exact plan to your inbox. FormSubmit asks you
                           to confirm the address once before the first email.
-                          The address is visible in the invite link.
+                          The address is encoded inside the invite link.
                         </span>
                         {!emailAddress ? (
                           <span className="mt-1 block text-[10px] font-medium text-coral">
@@ -398,11 +403,21 @@ export function ShareModal({ onClose, notify }: ShareModalProps) {
                     id="share-modal-title-success"
                     className="font-serif text-[2rem] font-medium leading-[1.05] tracking-[-0.035em] text-ink"
                   >
-                    Your link is <em className="italic text-coral">ready</em>.
+                    {linkPending ? (
+                      <>
+                        Making it{' '}
+                        <em className="italic text-coral">short &amp; sweet</em>.
+                      </>
+                    ) : (
+                      <>
+                        Your link is <em className="italic text-coral">ready</em>.
+                      </>
+                    )}
                   </h2>
                   <p className="mt-2 text-[12.5px] leading-relaxed text-muted">
-                    For {recipientLabel}, from {senderLabel}. One tiny click and
-                    the plan begins.
+                    {linkPending
+                      ? `Tidying the link for ${recipientLabel} before it leaves the page.`
+                      : `For ${recipientLabel}, from ${senderLabel}. One tiny click and the plan begins.`}
                   </p>
                 </div>
                 <motion.span
@@ -412,7 +427,11 @@ export function ShareModal({ onClose, notify }: ShareModalProps) {
                   className="mt-1 flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-sage-pale text-sage-ink"
                   aria-hidden="true"
                 >
-                  <Check size={20} strokeWidth={2.5} />
+                  {linkPending ? (
+                    <Loader2 size={19} strokeWidth={2.2} className="animate-spin" />
+                  ) : (
+                    <Check size={20} strokeWidth={2.5} />
+                  )}
                 </motion.span>
               </div>
 
@@ -421,60 +440,84 @@ export function ShareModal({ onClose, notify }: ShareModalProps) {
                   role="note"
                   className="mt-3 rounded-xl border border-coral/20 bg-coral-pale/40 px-3 py-2 text-[10px] font-medium leading-relaxed text-coral-dark"
                 >
-                  Local preview link — deploy the app before sharing. This link
-                  will not open on another device.
+                  Local preview link — deploy the app before sharing. Even if
+                  shortened, it only points to this device.
                 </p>
               ) : null}
 
-              <QrInvite value={generated} notify={notify} />
-
-              <ShareLinkBox
-                value={generated}
-                label="Your proposal link"
-                hint="If the copy or share buttons are blocked, select the link above manually."
-                className="mt-3"
-              />
-
-              <div className="mt-3 flex flex-col gap-2.5">
-                <button
-                  type="button"
-                  onClick={canNativeShare ? handleShare : handleCopy}
-                  className="primary-button"
+              {linkPending ? (
+                <div
+                  role="status"
+                  aria-live="polite"
+                  className="mt-5 flex min-h-[210px] flex-col items-center justify-center rounded-[22px] border border-line bg-cream/70 px-5 py-8 text-center"
                 >
-                  {canNativeShare ? (
-                    <Send size={14} strokeWidth={2.1} />
-                  ) : copied ? (
-                    <Check size={15} strokeWidth={2.4} />
-                  ) : (
-                    <Copy size={14} strokeWidth={2.1} />
-                  )}
-                  {canNativeShare
-                    ? 'Share the invite'
-                    : copied
-                      ? 'Link copied!'
-                      : 'Copy invite link'}
-                </button>
-
-                <div className="grid grid-cols-2 gap-2.5">
-                  <button
-                    type="button"
-                    onClick={handleCopy}
-                    className="secondary-button px-3 text-[12px]"
-                  >
-                    {copied ? <Check size={14} /> : <Copy size={13} />}
-                    {copied ? 'Copied' : 'Copy link'}
-                  </button>
-                  <a
-                    href={generated}
-                    target="_blank"
-                    rel="noreferrer"
-                    className="secondary-button px-3 text-[12px]"
-                  >
-                    <ExternalLink size={13} />
-                    Preview
-                  </a>
+                  <Loader2
+                    size={22}
+                    strokeWidth={2}
+                    className="animate-spin text-coral"
+                  />
+                  <p className="mt-3 text-[12px] font-semibold text-ink">
+                    Tidying your link…
+                  </p>
+                  <p className="mt-1 max-w-[270px] text-[10.5px] leading-relaxed text-muted">
+                    Making it short and clean for WhatsApp, Messenger, and
+                    Instagram. If the shortener is unavailable, the compact link
+                    is used automatically.
+                  </p>
                 </div>
-              </div>
+              ) : (
+                <>
+                  <QrInvite value={displayLink} notify={notify} />
+
+                  <ShareLinkBox
+                    value={displayLink}
+                    label="Your proposal link"
+                    hint="If the copy or share buttons are blocked, select the link above manually."
+                    className="mt-3"
+                  />
+
+                  <div className="mt-3 flex flex-col gap-2.5">
+                    <button
+                      type="button"
+                      onClick={canNativeShare ? handleShare : handleCopy}
+                      className="primary-button"
+                    >
+                      {canNativeShare ? (
+                        <Send size={14} strokeWidth={2.1} />
+                      ) : copied ? (
+                        <Check size={15} strokeWidth={2.4} />
+                      ) : (
+                        <Copy size={14} strokeWidth={2.1} />
+                      )}
+                      {canNativeShare
+                        ? 'Share the invite'
+                        : copied
+                          ? 'Link copied!'
+                          : 'Copy invite link'}
+                    </button>
+
+                    <div className="grid grid-cols-2 gap-2.5">
+                      <button
+                        type="button"
+                        onClick={handleCopy}
+                        className="secondary-button px-3 text-[12px]"
+                      >
+                        {copied ? <Check size={14} /> : <Copy size={13} />}
+                        {copied ? 'Copied' : 'Copy link'}
+                      </button>
+                      <a
+                        href={displayLink}
+                        target="_blank"
+                        rel="noreferrer"
+                        className="secondary-button px-3 text-[12px]"
+                      >
+                        <ExternalLink size={13} />
+                        Preview
+                      </a>
+                    </div>
+                  </div>
+                </>
+              )}
 
               <button
                 type="button"
