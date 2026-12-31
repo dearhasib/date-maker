@@ -36,6 +36,7 @@ You can create a custom proposal link from the footer and choose the sender and 
 - Zero-setup direct email delivery through FormSubmit, with no account or API key
 - Optional automatic response delivery to Discord and Web3Forms email on seal
 - Optional 1-click WhatsApp reply pre-filled with the date, time, plan, and confirmed link
+- Country-code dropdown for WhatsApp numbers (defaults to 🇧🇩 Bangladesh +880), with automatic local-number and country-code normalization
 - **Send via Email App ✉️** fallback pre-filled with the exact plan and confirmed link
 - Native Web Share, Clipboard API, legacy copy fallbacks, and a visible selectable link when both are blocked
 - Touch, mouse, and pointer dodging for the “No” button at small screen sizes
@@ -116,7 +117,7 @@ The build output is written to `dist/`. `npm run preview` serves that production
 
 1. Open the **publicly deployed** app, not a `localhost` URL, and select **Create your own proposal** in the footer.
 2. Enter the two names. If either field is left blank, the app uses **Me** and **you**.
-3. Optional: open **Instant Notify Setup**. You can enable **Direct Email Notify** and enter your email address, add a Web3Forms access key, and enable **Send the plan directly to my WhatsApp** with a number and country code.
+3. Optional: open **Instant Notify Setup**. You can enable **Direct Email Notify** and enter your email address, add a Web3Forms access key, and enable **Send the plan directly to my WhatsApp** with a country and number. The country selector defaults to **🇧🇩 Bangladesh +880**. Enter a local number (a leading `0` is removed automatically) or paste the full international number; if it already includes the selected country code it is not duplicated.
 4. Select **Create proposal link**. The app builds the compact link, tries to shorten it automatically, and then shows the share card. If shortening fails or is blocked, it falls back to the compact `?d=…` link without interrupting the flow.
 
 ### 2. Share it
@@ -171,7 +172,7 @@ https://your-site.example/?reply=1&from=you&to=Me&date=2026-12-24&time=19%3A30&p
 | `from` | Legacy: sender name on a proposal link; responder name on a response link |
 | `to` | Legacy: recipient name on a proposal link; original sender on a response link |
 | `email` | Legacy: optional notification address for zero-setup FormSubmit email delivery |
-| `wa` | Legacy: optional WhatsApp number as digits with the country code, no punctuation |
+| `wa` | Legacy: optional WhatsApp number as digits with the country code, no punctuation. Raw older local numbers starting with `01` are recovered with the `88` prefix |
 | `wf` | Legacy: optional Web3Forms access key for a per-invite email notification |
 | `reply=1` | Legacy: opens the sender-facing response view |
 | `date` | Legacy: date in `YYYY-MM-DD` format |

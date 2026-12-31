@@ -19,6 +19,7 @@ export interface ProposalLinkOptions {
   from: string
   to: string
   whatsapp?: string
+  whatsappCountryCode?: string
   email?: string
   notificationKey?: string
 }
@@ -51,16 +52,51 @@ function cleanName(value: string | null): string {
     .replace(/[\u200D\uFE0F]+$/u, '')
 }
 
+const E164_DIGITS = /^[1-9]\d{7,14}$/
+const BANGLADESH_LOCAL_MOBILE = /^01\d{9}$/
+
+function phoneDigits(value: string | null | undefined): string {
+  return (value ?? '').replace(/\D/g, '')
+}
+
 /**
- * WhatsApp links require the full international number without punctuation.
- * Keep whatever the user typed in the composer, but only put a valid number
- * into the invite URL.
+ * Build a full E.164 digit-only WhatsApp number from user input plus the
+ * selected country's dial code. Spaces, dashes, parentheses and plus signs are
+ * ignored, a local leading 0 is dropped, and a number that already starts with
+ * the selected dial code is kept instead of duplicating it.
+ */
+export function normalizeWhatsAppNumber(
+  value: string | null | undefined,
+  dialCode: string | null | undefined,
+): string {
+  const dial = phoneDigits(dialCode)
+  if (!/^[1-9]\d{0,2}$/.test(dial)) return ''
+
+  let digits = phoneDigits(value)
+  if (!digits) return ''
+
+  if (!digits.startsWith(dial)) {
+    digits = digits.replace(/^0+/, '')
+    if (!digits) return ''
+    digits = `${dial}${digits}`
+  }
+
+  return E164_DIGITS.test(digits) ? digits : ''
+}
+
+/**
+ * Validate a stored WhatsApp number for invite links and wa.me. Older links
+ * could contain a raw 11-digit Bangladeshi local number starting with 01;
+ * recover those by adding the 88 international prefix.
  */
 export function cleanWhatsAppNumber(
   value: string | null | undefined,
 ): string {
-  const digits = (value ?? '').replace(/\D/g, '')
-  return digits.length >= 8 && digits.length <= 15 ? digits : ''
+  let digits = phoneDigits(value)
+  if (BANGLADESH_LOCAL_MOBILE.test(digits)) {
+    digits = `88${digits}`
+  }
+  return E164_DIGITS.test(digits) ? digits : ''
 }
 
 /** Web3Forms access keys are short, URL-safe identifiers. */
@@ -254,13 +290,16 @@ export function buildProposalUrl({
   from,
   to,
   whatsapp,
+  whatsappCountryCode,
   email,
   notificationKey,
 }: ProposalLinkOptions): string {
   const url = new URL(getBaseUrl())
   const sender = cleanName(from) || 'Me'
   const recipient = cleanName(to) || 'you'
-  const phone = cleanWhatsAppNumber(whatsapp)
+  const phone = whatsappCountryCode
+    ? normalizeWhatsAppNumber(whatsapp, whatsappCountryCode)
+    : cleanWhatsAppNumber(whatsapp)
   const address = cleanEmailAddress(email)
   const key = cleanNotificationKey(notificationKey)
 

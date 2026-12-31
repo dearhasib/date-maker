@@ -16,6 +16,13 @@ import { Badge } from './Badge'
 import { QrInvite } from './QrInvite'
 import { ShareLinkBox } from './ShareLinkBox'
 import { copyToClipboard, shareOrCopy } from '../lib/clipboard'
+import {
+  COUNTRY_CALLING_CODES,
+  DEFAULT_COUNTRY_ISO,
+  formatCountryOption,
+  getCountryByIso,
+  getCountryFlag,
+} from '../lib/countryCodes'
 import { isNotificationConfigured } from '../lib/notify'
 import { useShortLink } from '../lib/shorten'
 import {
@@ -23,8 +30,8 @@ import {
   buildShareMessage,
   cleanEmailAddress,
   cleanNotificationKey,
-  cleanWhatsAppNumber,
   isLocalPreview,
+  normalizeWhatsAppNumber,
   SHARE_TITLE,
 } from '../lib/share'
 import type { ToastData } from './Toast'
@@ -42,6 +49,7 @@ export function ShareModal({ onClose, notify }: ShareModalProps) {
   const [from, setFrom] = useState('')
   const [to, setTo] = useState('')
   const [whatsapp, setWhatsapp] = useState('')
+  const [whatsappCountry, setWhatsappCountry] = useState(DEFAULT_COUNTRY_ISO)
   const [useWhatsappReply, setUseWhatsappReply] = useState(false)
   const [email, setEmail] = useState('')
   const [useEmailNotify, setUseEmailNotify] = useState(false)
@@ -58,7 +66,12 @@ export function ShareModal({ onClose, notify }: ShareModalProps) {
   const senderLabel = useMemo(() => from.trim() || 'Me', [from])
   const recipientLabel = useMemo(() => to.trim() || 'you', [to])
   const localPreview = useMemo(() => isLocalPreview(), [])
-  const whatsappDigits = cleanWhatsAppNumber(whatsapp)
+  const selectedCountry = getCountryByIso(whatsappCountry)
+  const selectedCountryLabel = `${getCountryFlag(selectedCountry.iso)} +${selectedCountry.dial}`
+  const whatsappDigits = normalizeWhatsAppNumber(
+    whatsapp,
+    selectedCountry.dial,
+  )
   const emailAddress = cleanEmailAddress(email)
   const notificationKeyIsValid =
     !notificationKey.trim() || Boolean(cleanNotificationKey(notificationKey))
@@ -98,6 +111,7 @@ export function ShareModal({ onClose, notify }: ShareModalProps) {
         from,
         to,
         whatsapp: useWhatsappReply ? whatsapp : '',
+        whatsappCountryCode: selectedCountry.dial,
         email: useEmailNotify ? email : '',
         notificationKey,
       }),
@@ -292,31 +306,72 @@ export function ShareModal({ onClose, notify }: ShareModalProps) {
                     </label>
 
                     {useWhatsappReply ? (
-                      <label className="block">
+                      <div>
                         <span className="mb-1.5 block text-[10.5px] font-semibold text-ink">
                           Your WhatsApp number (optional)
                         </span>
-                        <input
-                          type="tel"
-                          inputMode="tel"
-                          autoComplete="tel"
-                          value={whatsapp}
-                          onChange={(event) =>
-                            setWhatsapp(event.target.value.slice(0, 24))
-                          }
-                          placeholder="Country code + number"
-                          className="min-h-[44px] w-full rounded-xl border border-line bg-white px-3 text-[16px] font-medium text-ink outline-none transition placeholder:text-muted/45 focus:border-coral/60 focus:shadow-[0_0_0_4px_rgba(232,93,74,0.08)] sm:text-[12px]"
-                        />
+                        <div className="grid grid-cols-[minmax(0,0.95fr)_minmax(0,1.05fr)] gap-2">
+                          <label className="relative block min-w-0">
+                            <span className="sr-only">Country code</span>
+                            <select
+                              aria-label="Country code"
+                              title={`${selectedCountry.name} +${selectedCountry.dial}`}
+                              value={whatsappCountry}
+                              onChange={(event) =>
+                                setWhatsappCountry(event.target.value)
+                              }
+                              className="peer absolute inset-0 z-10 h-full w-full cursor-pointer appearance-none text-[16px] opacity-0 outline-none sm:text-[12px]"
+                            >
+                              {COUNTRY_CALLING_CODES.map((country) => (
+                                <option key={country.iso} value={country.iso}>
+                                  {formatCountryOption(country)}
+                                </option>
+                              ))}
+                            </select>
+                            <span
+                              aria-hidden="true"
+                              className="pointer-events-none flex min-h-[44px] w-full items-center justify-between gap-1 rounded-xl border border-line bg-white py-2 pl-3 pr-2.5 text-[16px] font-medium leading-none text-ink transition peer-focus-visible:border-coral/60 peer-focus-visible:shadow-[0_0_0_4px_rgba(232,93,74,0.08)] sm:text-[12px]"
+                            >
+                              <span className="truncate">
+                                {selectedCountryLabel}
+                              </span>
+                              <ChevronDown
+                                size={13}
+                                aria-hidden="true"
+                                className="shrink-0 text-muted"
+                              />
+                            </span>
+                          </label>
+                          <label className="block min-w-0">
+                            <span className="sr-only">Phone number</span>
+                            <input
+                              type="tel"
+                              inputMode="tel"
+                              autoComplete="tel"
+                              aria-label="Phone number"
+                              value={whatsapp}
+                              onChange={(event) =>
+                                setWhatsapp(event.target.value.slice(0, 24))
+                              }
+                              placeholder="18XXXXXXXXX"
+                              className="min-h-[44px] w-full rounded-xl border border-line bg-white px-3 text-[16px] font-medium text-ink outline-none transition placeholder:text-muted/45 focus:border-coral/60 focus:shadow-[0_0_0_4px_rgba(232,93,74,0.08)] sm:text-[12px]"
+                            />
+                          </label>
+                        </div>
                         <span className="mt-1 block text-[10px] leading-relaxed text-muted/80">
-                          Include the country code. This number is visible to
-                          anyone with the invite link.
+                          Enter a local number or paste the full international
+                          one — a leading 0 is removed when needed and
+                          +{selectedCountry.dial}{' '}
+                          is added if missing. This number is visible to anyone
+                          with the invite link.
                         </span>
                         {!whatsappDigits ? (
                           <span className="mt-1 block text-[10px] font-medium text-coral">
-                            Enter 8–15 digits including the country code.
+                            Enter a valid phone number (8–15 digits with the
+                            country code).
                           </span>
                         ) : null}
-                      </label>
+                      </div>
                     ) : null}
 
                     <label className="flex cursor-pointer items-start gap-2.5 rounded-xl border border-line bg-white px-3 py-2.5">

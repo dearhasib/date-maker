@@ -26,6 +26,7 @@ import { getPlan } from '../lib/plans'
 import {
   buildReplyUrl,
   buildShareMessage,
+  cleanWhatsAppNumber,
   SHARE_TITLE,
 } from '../lib/share'
 import { useShortLink } from '../lib/shorten'
@@ -76,16 +77,26 @@ export function LetterStep({
   const replyUrl = shortLink?.url ?? compactReplyUrl
   const linkPending = Boolean(shortLink?.pending)
 
+  const normalizedWhatsAppNumber = useMemo(
+    () => cleanWhatsAppNumber(whatsappNumber),
+    [whatsappNumber],
+  )
   const whatsappReplyUrl = useMemo(
     () =>
       buildWhatsAppReplyUrl({
-        number: whatsappNumber,
+        number: normalizedWhatsAppNumber,
         senderName,
         recipientName,
         selection,
         replyUrl,
       }),
-    [whatsappNumber, senderName, recipientName, selection, replyUrl],
+    [
+      normalizedWhatsAppNumber,
+      senderName,
+      recipientName,
+      selection,
+      replyUrl,
+    ],
   )
 
   const mailtoUrl = useMemo(
