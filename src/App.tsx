@@ -11,7 +11,7 @@ import { PlannerStep } from './steps/PlannerStep'
 import { ReplyStep } from './steps/ReplyStep'
 import type { PlanSelection } from './lib/date'
 import { clearConfetti } from './lib/confetti'
-import { readSharedState } from './lib/share'
+import { readSharedState, SHARE_TITLE } from './lib/share'
 
 type Step = 'ask' | 'confirmed' | 'plan' | 'letter' | 'reply'
 
@@ -49,7 +49,7 @@ export default function App() {
 
   useEffect(() => {
     const titles: Record<Step, string> = {
-      ask: 'click on me',
+      ask: SHARE_TITLE,
       confirmed: "Yay — it's a date.",
       plan: 'Pick the day, time & plan',
       letter: 'A little letter for you',

@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { Download, Share2 } from 'lucide-react'
 import { toCanvas, toDataURL } from 'qrcode'
 import { copyToClipboard } from '../lib/clipboard'
+import { buildShareMessage, SHARE_TITLE } from '../lib/share'
 import type { ToastData } from './Toast'
 
 interface QrInviteProps {
@@ -188,8 +189,8 @@ export function QrInvite({ value, notify }: QrInviteProps) {
             try {
               await navigator.share({
                 files: [file],
-                title: 'A tiny ask 💌',
-                text: 'Scan this QR code for my tiny question.',
+                title: SHARE_TITLE,
+                text: SHARE_TITLE,
               })
               return
             } catch (error) {
@@ -200,8 +201,8 @@ export function QrInvite({ value, notify }: QrInviteProps) {
 
         try {
           await navigator.share({
-            title: 'A tiny ask 💌',
-            text: 'I have a tiny question for you…',
+            title: SHARE_TITLE,
+            text: SHARE_TITLE,
             url: value,
           })
           return
@@ -210,10 +211,10 @@ export function QrInvite({ value, notify }: QrInviteProps) {
         }
       }
 
-      const copied = await copyToClipboard(value)
+      const copied = await copyToClipboard(buildShareMessage(value))
       notify(
         copied
-          ? 'Invite link copied — share it anywhere 💌'
+          ? 'Invite message copied — share it anywhere 💌'
           : 'Sharing was blocked — use the link below instead.',
         copied ? 'success' : 'error',
       )

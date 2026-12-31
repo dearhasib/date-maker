@@ -4,7 +4,7 @@ import {
   type PlanSelection,
 } from './date'
 import { getPlan } from './plans'
-import { cleanWhatsAppNumber } from './share'
+import { buildShareMessage, cleanWhatsAppNumber } from './share'
 
 interface WhatsAppReplyInput {
   number: string
@@ -38,7 +38,7 @@ export function buildWhatsAppReplyUrl({
     `⏰ ${timeLabel}`,
     `${plan.emoji} ${plan.label}`,
     '',
-    `Confirmed details: ${replyUrl}`,
+    buildShareMessage(replyUrl),
   ].join('\n')
 
   return `https://wa.me/${phone}?text=${encodeURIComponent(message)}`

@@ -20,10 +20,12 @@ import { isNotificationConfigured } from '../lib/notify'
 import { useShortLink } from '../lib/shorten'
 import {
   buildProposalUrl,
+  buildShareMessage,
   cleanEmailAddress,
   cleanNotificationKey,
   cleanWhatsAppNumber,
   isLocalPreview,
+  SHARE_TITLE,
 } from '../lib/share'
 import type { ToastData } from './Toast'
 
@@ -105,10 +107,10 @@ export function ShareModal({ onClose, notify }: ShareModalProps) {
 
   async function handleCopy() {
     if (!displayLink || linkPending) return
-    const didCopy = await copyToClipboard(displayLink)
+    const didCopy = await copyToClipboard(buildShareMessage(displayLink))
     if (didCopy) {
       setCopied(true)
-      notify('Invite link copied — go make someone smile 💌')
+      notify('Invite message copied — go make someone smile 💌')
       window.setTimeout(() => setCopied(false), 2300)
     } else {
       notify('Copy was blocked — select the link above and copy it.', 'error')
@@ -118,14 +120,15 @@ export function ShareModal({ onClose, notify }: ShareModalProps) {
   async function handleShare() {
     if (!displayLink || linkPending) return
     const result = await shareOrCopy({
-      title: 'A tiny ask 💌',
-      text: 'I have a tiny question for you...',
+      title: SHARE_TITLE,
+      text: SHARE_TITLE,
       url: displayLink,
+      copyText: buildShareMessage(displayLink),
     })
 
     if (result === 'copied') {
       setCopied(true)
-      notify('Invite link copied — go make someone smile 💌')
+      notify('Invite message copied — go make someone smile 💌')
       window.setTimeout(() => setCopied(false), 2300)
     } else if (result === 'failed') {
       notify('Could not share the link just yet.', 'error')

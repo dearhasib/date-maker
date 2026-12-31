@@ -29,6 +29,13 @@ const COMPACT_REPLY = 'r'
 const FIELD_SEPARATOR = '\u001F'
 const MAX_COMPACT_LENGTH = 4096
 
+/** Title shown above every shared link instead of a shortener's generic card. */
+export const SHARE_TITLE = 'lets play a game'
+
+export function buildShareMessage(url: string): string {
+  return `${SHARE_TITLE}\n${url}`
+}
+
 function cleanName(value: string | null): string {
   const normalized = (value ?? '')
     .normalize('NFC')

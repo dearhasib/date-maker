@@ -122,10 +122,16 @@ export async function shareOrCopy(options: {
   title: string
   text: string
   url: string
+  /** Text copied when native sharing is unavailable or rejected. */
+  copyText?: string
 }): Promise<ShareResult> {
   if (typeof navigator !== 'undefined' && typeof navigator.share === 'function') {
     try {
-      await navigator.share(options)
+      await navigator.share({
+        title: options.title,
+        text: options.text,
+        url: options.url,
+      })
       return 'shared'
     } catch (error) {
       if (error instanceof DOMException && error.name === 'AbortError') {
@@ -136,6 +142,6 @@ export async function shareOrCopy(options: {
     }
   }
 
-  const copied = await copyToClipboard(options.url)
+  const copied = await copyToClipboard(options.copyText ?? options.url)
   return copied ? 'copied' : 'failed'
 }

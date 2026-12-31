@@ -23,7 +23,11 @@ import {
 import { buildMailtoUrl } from '../lib/email'
 import { sendResponseNotification } from '../lib/notify'
 import { getPlan } from '../lib/plans'
-import { buildReplyUrl } from '../lib/share'
+import {
+  buildReplyUrl,
+  buildShareMessage,
+  SHARE_TITLE,
+} from '../lib/share'
 import { useShortLink } from '../lib/shorten'
 import { buildWhatsAppReplyUrl, openWhatsAppReply } from '../lib/whatsapp'
 import type { ToastData } from '../components/Toast'
@@ -135,10 +139,10 @@ export function LetterStep({
 
   async function handleCopyLink() {
     if (linkPending) return
-    const didCopy = await copyToClipboard(replyUrl)
+    const didCopy = await copyToClipboard(buildShareMessage(replyUrl))
     if (didCopy) {
       setCopied(true)
-      notify('Response link copied — send it back 💌')
+      notify('Response message copied — send it back 💌')
       if (copyTimer.current) window.clearTimeout(copyTimer.current)
       copyTimer.current = window.setTimeout(() => setCopied(false), 2400)
     } else {
@@ -150,14 +154,15 @@ export function LetterStep({
   async function handleSendBack() {
     if (linkPending) return
     const result = await shareOrCopy({
-      title: "It's a date! 💌",
-      text: `It's official: ${dateLabel} at ${timeLabel}, for ${plan.phrase}.`,
+      title: SHARE_TITLE,
+      text: SHARE_TITLE,
       url: replyUrl,
+      copyText: buildShareMessage(replyUrl),
     })
 
     if (result === 'copied') {
       setCopied(true)
-      notify('Response link copied — send it back 💌')
+      notify('Response message copied — send it back 💌')
       if (copyTimer.current) window.clearTimeout(copyTimer.current)
       copyTimer.current = window.setTimeout(() => setCopied(false), 2400)
     } else if (result === 'failed') {

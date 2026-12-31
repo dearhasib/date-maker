@@ -27,7 +27,8 @@ You can create a custom proposal link from the footer and choose the sender and 
 - Disabled submit button until the plan is complete
 - Compact Base64URL proposal and response links (`?d=…`), with backward compatibility for older query links
 - Automatic best-effort short links for invites and responses, with a graceful compact-link fallback
-- Minimal link preview: `click on me` title with no description text
+- Minimal link preview: `lets play a game` title with no description text
+- Shared links and copied messages place `lets play a game` directly above the short URL
 - Sender-side response view with an `.ics` calendar download
 - Themed QR code for every proposal, generated entirely in the browser
 - High-resolution QR PNG download with a “Scan me 💌” frame for printing or sharing as an image
@@ -120,7 +121,7 @@ The build output is written to `dist/`. `npm run preview` serves that production
 
 ### 2. Share it
 
-- **Link:** use **Share the invite** or **Copy link**. If both are blocked, select the visible link box manually. The share box, QR code, native share sheet, and WhatsApp messages all use the shortened link when available, otherwise the compact fallback.
+- **Link:** use **Share the invite** or **Copy link**. The copy button, native share text, and WhatsApp messages place `lets play a game` directly above the link so chat previews stay on-message even when a shortener shows its own domain. If both are blocked, select the visible link box manually. The share box, QR code, native share sheet, and WhatsApp messages all use the shortened link when available, otherwise the compact fallback.
 - **QR code:** every generated invite automatically gets a themed QR code. The recipient can scan it with a normal phone camera.
 - **Download QR Image 📥:** saves a `1080 × 1320` PNG with a clean “Scan me 💌” frame. It is suitable for WhatsApp, Messenger, Instagram, email, or printing.
 - **Share QR / Link:** on supported phones, this shares the QR PNG itself through the native share sheet. If file sharing is unavailable, it falls back to sharing the invite URL, then to the clipboard.
@@ -181,7 +182,7 @@ Names are normalized, trimmed, stripped of control characters, and limited to 40
 
 ### Link preview and shortening
 
-- `index.html` sets the static page title, `og:title`, and `twitter:title` to **click on me**, with empty description tags, so link cards stay minimal and mysterious.
+- `index.html` sets the static page title, `og:title`, and `twitter:title` to **lets play a game**, with empty description tags, so link cards stay minimal. Because shorteners such as `is.gd` can override a chat preview's title, default share and copy messages also put **lets play a game** directly above the shortened link.
 - `src/lib/shorten.ts` tries `is.gd`, then `da.gd`, then TinyURL, with a short overall budget. Responses are validated and must be HTTPS URLs on an allowed shortener host.
 - If every service is offline, blocked, slow, or returns an unexpected response, the app quietly keeps the compact `?d=…` link. No error dialog interrupts link generation.
 - Short links are cached only in memory for the current page. They are not written to localStorage or cookies.
